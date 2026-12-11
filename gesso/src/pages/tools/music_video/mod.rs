@@ -669,12 +669,12 @@ impl MusicVideoPage {
         self.notes.clear();
         self.go(Stage::Lyrics);
       },
-      SongUpdate::Track { path, model, sung } => {
+      SongUpdate::Track { path, model, sung, made_from } => {
         // A new track means new beats, so everything timed to the old one goes.
         let generated = !model.is_empty();
         self.project.in_library.insert(path.clone());
         // The take it replaces is set aside with its scenes, and can be gone back to.
-        self.project.set_track(Track { path, model, sung });
+        self.project.set_track(Track { path, model, sung, made_from });
         self.selected = None;
         self.player = None;
         if generated {

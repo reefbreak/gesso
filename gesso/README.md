@@ -278,6 +278,10 @@ runs, and leaves everything it made editable before the next stage uses it.
 - **Lyrics are written new.** The writer is told to carry over an idea's energy and structure, not
   the words of an existing song, and to describe music without artist or song names (Lyria refuses
   them).
+- **A take says what it was made from.** Each generated take records the words and direction it
+  was sung from. Under "Make another take" the Song stage says which words the next take will use
+  (the Lyrics box as it stands, first lines quoted) and whether they or the direction have changed
+  since the take in hand; an earlier take's card says the same.
 - **Earlier takes of the song are kept.** A new take (or an imported track) sets the old one
   aside with everything timed to it: the analysis, scenes, stills, clips and cut. The Song stage
   lists earlier takes newest first: click one to listen, "Go back to this take" swaps it in with

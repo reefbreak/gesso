@@ -358,6 +358,8 @@ pub enum SongUpdate {
     path: PathBuf,
     model: String,
     sung: String,
+    /// The words and direction it was made from (`None` for a track brought in).
+    made_from: Option<Draft>,
   },
   Analysed {
     grid: BeatGrid,
@@ -537,7 +539,7 @@ impl SongRun<'_> {
         std::fs::create_dir_all(&dir)?;
         std::fs::copy(&file, &path).map_err(|e| anyhow::anyhow!("Couldn't copy {}: {e}", file.display()))?;
         self.add_to_library(&path, &std::fs::read(&path)?, MediaClass::Audio);
-        self.send(SongUpdate::Track { path, model: String::new(), sung: String::new() });
+        self.send(SongUpdate::Track { path, model: String::new(), sung: String::new(), made_from: None });
       },
       SongRequest::Analyse { audio, lyrics } => self.analyse(&audio, &lyrics).await?,
       SongRequest::Style { idea, draft, read, direction, writer } => {
@@ -773,7 +775,7 @@ impl SongRun<'_> {
     self.charge(google_account(&song.file), self.engine.prices.lyria_song(&song.model), &song.model);
     let path = save(dir, &format!("song_v{version}.{}", song.file.extension), &song.file.bytes)?;
     self.add_to_library(&path, &song.file.bytes, MediaClass::Audio);
-    self.send(SongUpdate::Track { path, model: song.model, sung: song.text });
+    self.send(SongUpdate::Track { path, model: song.model, sung: song.text, made_from: Some(draft.clone()) });
     Ok(())
   }
 

@@ -521,6 +521,11 @@ fn earlier_takes(page: &mut MusicVideoPage, ui: &mut Ui, env: &mut Env<'_>, busy
     ui.add_space(6.0);
     if open {
       card(ui, "Listen".to_owned(), |ui| {
+        if let Some(made_from) = &take.track.made_from {
+          let first: Vec<&str> = made_from.lyrics.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('[')).take(2).collect();
+          ui.label(small(&format!("Made from: \"{}\u{2026}\"{}", first.join(" / "), if made_from.lyrics.trim() == page.project.lyrics.trim() { " (the words in the Lyrics box now)" } else { " (the Lyrics box has changed since)" })));
+          ui.add_space(6.0);
+        }
         waveform::player(ui, ui.id().with(("mv-take", index)), env.audio, &file_url(&take.track.path), None, false);
         ui.add_space(10.0);
         ui.horizontal(|ui| {
@@ -571,9 +576,21 @@ fn song(page: &mut MusicVideoPage, ui: &mut Ui, env: &mut Env<'_>, stage: Rect, 
     ui.checkbox(&mut page.instrumental, "Instrumental (no vocals)");
     ui.label(small("Lyria 3 on your Vertex AI account. A new take starts a new storyboard, since scenes are timed to their song; the old take keeps its own."));
     error_line(ui, page.error.as_deref());
+    // Which words the button uses is never in doubt: the Lyrics box as it stands now, and a
+    // change since the take in hand is called out.
+    let now = page.project.draft();
+    let changed_since = page.project.track.as_ref().and_then(|track| track.made_from.as_ref()).map(|made_from| (made_from.lyrics.trim() != now.lyrics.trim(), made_from.style.trim() != now.style.trim()));
     if run_button(ui, Icon::Sparkles, if has_track { "Make another take" } else { "Make the song" }, cost.map(estimate), !busy, line.as_deref()) {
       actions.push(Action::Compose);
     }
+    let first_lines: Vec<&str> = now.lyrics.lines().map(str::trim).filter(|l| !l.is_empty() && !l.starts_with('[')).take(2).collect();
+    match changed_since {
+      Some((true, _)) => ui.label(small(&format!("Sings the Lyrics box as it is now, which has changed since this take was made: \"{}\u{2026}\"", first_lines.join(" / ")))),
+      Some((false, true)) => ui.label(small("Same words as this take; the music direction has changed since it was made.")),
+      Some((false, false)) => ui.label(small("The same words and direction this take was made from; another take is another performance of them.")),
+      None if !first_lines.is_empty() => ui.label(small(&format!("Sings the Lyrics box as it is now: \"{}\u{2026}\"", first_lines.join(" / ")))),
+      None => ui.label(small("Sings the Lyrics box as it is now.")),
+    };
     ui.add_space(10.0);
     if secondary(ui, Icon::Upload, "Import a track", !busy) {
       if let Some(file) = pick_files(&[RefKind::Audio], false).into_iter().next() {

@@ -74,6 +74,9 @@ pub struct Track {
   pub model: String,
   /// What the music model said it sang, when it said.
   pub sung: String,
+  /// The words and direction the take was made from, so a change since shows.
+  #[serde(default, skip_serializing_if = "Option::is_none")]
+  pub made_from: Option<Draft>,
 }
 
 /// What a reference image shows.
@@ -1680,7 +1683,7 @@ mod tests {
   /// set aside together and come back together.
   #[test]
   fn an_earlier_take_comes_back_with_its_scenes() {
-    let track = |name: &str| Track { path: PathBuf::from(name), model: "lyria".into(), sung: String::new() };
+    let track = |name: &str| Track { path: PathBuf::from(name), model: "lyria".into(), sung: String::new(), made_from: None };
     let mut project = SongProject::new();
     project.set_track(track("song_v1.mp3"));
     assert!(project.song_takes.is_empty());

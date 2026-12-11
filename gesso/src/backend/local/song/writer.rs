@@ -10,7 +10,8 @@ use super::plan::{Energy, Section, Slot, SongLength};
 use super::sentence;
 
 /// A song on paper: what the music model is given.
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
 pub struct Draft {
   pub title: String,
   /// The music direction: genre, tempo, instruments, vocal delivery.
