@@ -214,8 +214,10 @@ impl VertexClient {
     }
     let project = self.config.gcp_project.as_deref().ok_or_else(|| anyhow::anyhow!("Lyria needs a Google Cloud project in local_providers.json"))?;
     let base = format!("{}v1beta1/projects/{project}/locations/{OMNI_LOCATION}/interactions", self.host(OMNI_LOCATION));
+    // Vertex has its own order: the model it serves first, whatever the key's list said.
+    let models: Vec<&str> = SONG_MODELS.iter().copied().filter(|m| models.contains(m)).chain(models.iter().copied().filter(|m| !SONG_MODELS.contains(m))).collect();
     let mut last_error = None;
-    for model in models {
+    for model in &models {
       // In the background and stored, like Omni Flash: Vertex only lets stored interactions be polled.
       let mut background = true;
       let mut sent = self.post_with_token(&base, &song_body(model, prompt, true), IMAGE_TIMEOUT).await;
@@ -238,8 +240,9 @@ impl VertexClient {
           }
           return song_from(&finished?, model, Route::Vertex);
         },
-        Err(err) if is_not_found(&err) => {
-          info!("Music model {model} not found on Vertex; trying the next id");
+        // Not on Vertex, or not for this API ("not supported by the Interactions API"): the next.
+        Err(err) if is_not_found(&err) || (format!("{err:#}").contains("error 400") && rejects_the_model(&format!("{err:#}"))) => {
+          info!("Music model {model} isn't served here; trying the next id: {err:#}");
           last_error = Some(err);
         },
         Err(err) => return Err(err),
@@ -899,6 +902,7 @@ mod tests {
     #[test]
     fn a_bad_request_about_the_model_isnt_an_answer() {
       assert!(rejects_the_model("Model lyria-3.5 is not supported for interactions."));
+      assert!(rejects_the_model("Model 'lyria-3.5' is not supported by the Interactions API."));
       assert!(rejects_the_model("Publisher Model `publishers/google/models/x` is not found."));
       assert!(!rejects_the_model("Invalid JSON payload: `instances` must not be empty."));
       assert!(!rejects_the_model("Required field `input` is missing."));
