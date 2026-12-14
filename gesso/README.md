@@ -292,6 +292,12 @@ runs, and leaves everything it made editable before the next stage uses it.
   the title, music direction and lyrics as they were; "Keep this version" does it by hand. The
   Lyrics stage lists them newest first: click one to read it, and "Go back to this version" swaps
   it in, keeping the present words as a version too. The newest 40 are kept.
+- **The performer needn't be a person.** The brief's writer takes the performer from the idea and
+  the lyrics when they name one (a robot on tracks with many arms is drawn as exactly that), and
+  the reference, head-shot, still and clip prompts speak of a performer's "face or front",
+  "surface, colours, clothes or casing" rather than a person's face, hair and clothes, so a
+  creature, machine, animal or object is drawn the same every time. The Creative Brief's
+  performer description is the place to say what it is.
 - **The performer's references are studio pictures.** The sheet and the head shot are drawn on
   a plain, empty white background whatever the visual style says: the look applies only to the
   performer's styling and the colour treatment, never to the background, so lasers, smoke or

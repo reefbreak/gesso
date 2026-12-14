@@ -174,7 +174,7 @@ const ENDING_RULES: &str = "the last frame of the scene in one or two sentences:
 Same place, same light and the same performer as the opening frame, changed only by what the movement does in the scene's few seconds: \
 where the camera has arrived (name the framing: wide, medium, close-up, detail), where the performer now is and their pose. \
 It must be reachable from the opening frame in one continuous shot, with no cut and no change of location. \
-When the performer sings the scene, their face stays towards the camera with the mouth in clear view and nothing in front of it: no microphone, hands, hair or props. Never describe the performer's face, hair, build or clothes.";
+When the performer sings the scene, its face or front stays towards the camera with the mouth (or what it sings with) in clear view and nothing in front of it: no microphone, hands, hair or props. Never describe the performer's face, hair, build or clothes.";
 
 pub const DIRECTOR: &str = "You are a music video director. You invent original performers and settings: \
 no real people, no existing characters, no brand names. You write for image and video models, so you describe what the camera sees, \
@@ -276,7 +276,8 @@ pub fn brief_prompt(idea: &str, draft: &Draft, read: &Read, style: &Style) -> St
      - \"vision\": the director's vision in two or three sentences.\n\
      - \"editing\": what the cuts lock onto (drum hits, vocal consonants, bar lines) and how held shots and fast cuts alternate, in one or two sentences.\n\
      - \"motifs\": three recurring visual motifs, each a short phrase.\n\
-     - \"character\": the performer, an object with \"name\", \"role\" and \"description\". The description is two or three sentences on an original person or creature: build, face, hair, clothes and how they move, \
+     - \"character\": the performer, an object with \"name\", \"role\" and \"description\". The performer is whatever the idea calls for: a person, a creature, a robot, a machine, an animal, an object, a band of them. \
+     When the idea or the lyrics name or describe the performer (a robot on tracks with many arms, say), the performer is exactly that, not a person standing in for it. The description is two or three sentences on an original performer: its shape and build, its face or front, its surface (skin and hair, or metal, fur, paint), what it wears or carries, and how it moves, \
      specific enough that an image model draws the same performer every time.\n\
      - \"venue\": the main location, an object with \"name\", \"role\" (its mood in a few words) and \"description\" (two sentences on what the camera sees there).\n\
      - \"props\": one to three signature props or costume details, each an object with \"name\" and \"description\".",

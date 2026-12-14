@@ -427,8 +427,12 @@ pub enum SongUpdate {
   Done(Result<(), String>),
 }
 
+/// What every view of a performer's sheet keeps the same. Performers aren't always people, so
+/// the wording never assumes a face, hair or clothes.
+const SAME_PERFORMER: &str = "It is one performer throughout, the same in every view: the same face or front, body, surface, colours, markings, clothes or casing and details.";
+
 /// What a sung scene's frames must show for the lip sync to take: a clear, unobstructed mouth.
-const SUNG_FRAME: &str = "The performer sings this scene to the camera, so the mouth must be in clear view: face towards the lens, the mouth and chin fully visible, lit and in sharp focus, with nothing at all in front of or touching the lower face. No microphone anywhere near the mouth (no handheld mic, no mic stand in front of the face, no headset), no hands, hair, cup, bottle, cigarette, smoke, scarf, mask or prop in the way, and no one between the camera and the performer.";
+const SUNG_FRAME: &str = "The performer sings this scene to the camera, so the mouth (or whatever the performer sings with: a speaker grille, a face panel) must be in clear view: face or front towards the lens, the mouth fully visible, lit and in sharp focus, with nothing at all in front of or touching it. No microphone anywhere near the mouth (no handheld mic, no mic stand in front of the face, no headset), no hands, hair, cup, bottle, cigarette, smoke, scarf, mask or prop in the way, and no one between the camera and the performer.";
 
 /// How many scenes one call to the writer is asked to give ending frames.
 const ENDINGS_PER_CALL: usize = 30;
@@ -1089,8 +1093,8 @@ fn music_prompt(draft: &Draft, length: SongLength, instrumental: bool, wording: 
 
 fn reference_prompt(kind: ReferenceKind, name: &str, description: &str, look: &str) -> String {
   let subject = match kind {
-    ReferenceKind::Look => format!("A character reference sheet for a music video, on a plain white background. On the left, a large head-and-shoulders portrait of the performer facing the camera, the face evenly lit and sharp. On the right, the same performer shown full-length three times side by side, from the front, the side and the back, the whole figure in frame from head to shoes each time. It is one person throughout, with the same face, hair and clothes in every view. The performer, {}: {}", name.trim(), sentence(description)),
-    ReferenceKind::Face => format!("A head-and-shoulders portrait of a music video's performer facing the camera, on a plain white background, the face filling most of the frame, evenly lit and sharp. The performer, {}: {}", name.trim(), sentence(description)),
+    ReferenceKind::Look => format!("A character reference sheet for a music video, on a plain white background. On the left, a large portrait of the performer's head and shoulders (or front, for a performer without a human shape) facing the camera, evenly lit and sharp. On the right, the same performer shown in full three times side by side, from the front, the side and the back, the whole figure in frame top to bottom each time. {SAME_PERFORMER} The performer is exactly what this description says, whether a person, a creature, a robot, an animal or a thing; don't make it human if it isn't. The performer, {}: {}", name.trim(), sentence(description)),
+    ReferenceKind::Face => format!("A close portrait of a music video's performer facing the camera, on a plain white background: the face, or the front where the face would be on a performer without a human shape, filling most of the frame, evenly lit and sharp. The performer is exactly what this description says, whether a person, a creature, a robot, an animal or a thing. The performer, {}: {}", name.trim(), sentence(description)),
     ReferenceKind::Location => format!("An establishing shot of a music video's location with nobody in it. The place, {}: {}", name.trim(), sentence(description)),
     ReferenceKind::Prop => format!("A reference photograph of a single prop from a music video, alone on a plain white background. The prop, {}: {}", name.trim(), sentence(description)),
   };
@@ -1107,7 +1111,7 @@ fn reference_prompt(kind: ReferenceKind, name: &str, description: &str, look: &s
 /// colour treatment only. The background stays a plain, empty white, whatever the look says.
 fn studio_look(look: &str) -> String {
   let colour = if is_monochrome(look) { " The picture is strictly black and white." } else { "" };
-  format!("This is a studio reference picture, not a frame from the video. The background is a plain, flat, evenly lit white with nothing on it at all: no scenery, set, props, lighting effects, lasers, beams, smoke, haze, colour washes, shadows or patterns. The video's look, \"{}\", applies only to the performer's styling (hair, clothes, make-up, era) and to the colour treatment of the picture; everything it says about places, lighting or atmosphere is ignored here.{colour} No text, captions or logos.", look.trim().trim_end_matches('.'))
+  format!("This is a studio reference picture, not a frame from the video. The background is a plain, flat, evenly lit white with nothing on it at all: no scenery, set, props, lighting effects, lasers, beams, smoke, haze, colour washes, shadows or patterns. The video's look, \"{}\", applies only to the performer's styling (hair, clothes, make-up, era, or finish and wear on a machine) and to the colour treatment of the picture; everything it says about places, lighting or atmosphere is ignored here.{colour} No text, captions or logos.", look.trim().trim_end_matches('.'))
 }
 
 /// Whether the video's look is black and white.
@@ -1144,16 +1148,16 @@ fn in_keeping(file: GeneratedFile, look: &str) -> GeneratedFile {
 
 /// The performer's head shot, drawn from their sheet so it is the same person.
 fn face_from_sheet_prompt(look: &str) -> String {
-  format!("The attached picture is a performer's reference sheet for a music video. Draw a head-and-shoulders portrait of this exact person: the same face, hair, skin, age and clothes as on the sheet, changing nothing about them. They face the camera with a neutral expression, the face filling most of the frame, evenly lit and sharp. One picture of one person; don't copy the sheet's layout. {}", studio_look(look))
+  format!("The attached picture is a performer's reference sheet for a music video. Draw a close portrait of this exact performer, whatever it is (a person, a creature, a robot, an animal, a thing): the same face or front, surface, colours, markings and details as on the sheet, changing nothing about it. It faces the camera, the face or front filling most of the frame, evenly lit and sharp. One picture of one performer; don't copy the sheet's layout. {}", studio_look(look))
 }
 
 /// The performer's sheet, drawn from their head shot so it is the same person. The head shot
 /// settles the face; the description settles what it doesn't show.
 fn sheet_from_face_prompt(name: &str, description: &str, look: &str) -> String {
   format!(
-    "The attached picture is a head shot of a music video's performer. Draw a character reference sheet of this exact person, on a plain white background: the same face, hair, skin and age as in the head shot, changing nothing about them. \
-     On the left, a large head-and-shoulders portrait facing the camera, the face evenly lit and sharp. On the right, the same person shown full-length three times side by side, from the front, the side and the back, the whole figure in frame from head to shoes each time. \
-     It is one person throughout, with the same face, hair and clothes in every view. For what the head shot doesn't show, their build, clothes and shoes, follow this description of the performer, {}, and ignore anything in it about the face or hair that differs from the head shot: {} \
+    "The attached picture is a close portrait of a music video's performer. Draw a character reference sheet of this exact performer, whatever it is (a person, a creature, a robot, an animal, a thing), on a plain white background: the same face or front, surface, colours and details as in the portrait, changing nothing about it. \
+     On the left, a large portrait of the head and shoulders, or the front, facing the camera, evenly lit and sharp. On the right, the same performer shown in full three times side by side, from the front, the side and the back, the whole figure in frame top to bottom each time. \
+     {SAME_PERFORMER} For what the portrait doesn't show, the rest of the body, build, limbs, clothes or casing, follow this description of the performer, {}, and ignore anything in it about the face or front that differs from the portrait: {} \
      {}",
     name.trim(),
     sentence(description),
@@ -1199,10 +1203,10 @@ fn still_prompt(design: &Design, image: &str, kinds: &[ReferenceKind], guided: b
   let whatever = format!("whatever this scene's wording{} suggests", if guided { " or the draft" } else { "" });
   match (sheet, face) {
     (true, _) => {
-      let close_up = if face { " Take the face from the close-up, which shows it in full detail: the same features exactly." } else { "" };
-      parts.push(format!("Wherever the performer appears, they are the person on the reference sheet: the same face, hair, build and clothes, {whatever}.{close_up} Show them once, as part of the scene; don't copy the sheet's layout or its plain background. For the record, they are: {}", sentence(&design.character)));
+      let close_up = if face { " Take the face or front from the close-up, which shows it in full detail: the same features exactly." } else { "" };
+      parts.push(format!("Wherever the performer appears, it is the performer on the reference sheet, exactly as drawn there: the same face or front, body, surface, colours, clothes or casing and details, {whatever}.{close_up} Show it once, as part of the scene; don't copy the sheet's layout or its plain background. For the record, the performer is: {}", sentence(&design.character)));
     },
-    (false, true) => parts.push(format!("Wherever the performer appears, they are the person in the close-up: the same face and hair exactly, {whatever}. Don't copy its plain background. For the record, they are: {}", sentence(&design.character))),
+    (false, true) => parts.push(format!("Wherever the performer appears, it is the performer in the close-up, exactly as drawn there: the same face or front and details, {whatever}. Don't copy its plain background. For the record, the performer is: {}", sentence(&design.character))),
     (false, false) => parts.push(format!("The performer: {}", sentence(&design.character))),
   }
   if kinds.iter().any(|kind| matches!(kind, ReferenceKind::Location | ReferenceKind::Prop)) {
@@ -1559,7 +1563,7 @@ mod tests {
       let body: Value = serde_json::from_str(&requests[0].1).unwrap();
       assert!(body["contents"][0]["parts"][0]["inlineData"]["data"].is_string(), "the sheet is attached");
       let prompt = body["contents"][0]["parts"][1]["text"].as_str().unwrap();
-      assert!(prompt.contains("Draw a head-and-shoulders portrait of this exact person") && !prompt.contains("Wiry, cable hair"), "{prompt}");
+      assert!(prompt.contains("Draw a close portrait of this exact performer") && !prompt.contains("Wiry, cable hair"), "{prompt}");
       assert_eq!(body["generationConfig"]["imageConfig"]["aspectRatio"], "1:1");
       let _ = std::fs::remove_dir_all(dir);
     }
@@ -1581,7 +1585,7 @@ mod tests {
       let body: Value = serde_json::from_str(&requests[0].1).unwrap();
       assert!(body["contents"][0]["parts"][0]["inlineData"]["data"].is_string(), "the head shot is attached");
       let prompt = body["contents"][0]["parts"][1]["text"].as_str().unwrap();
-      assert!(prompt.contains("Draw a character reference sheet of this exact person") && prompt.contains("from the front, the side and the back") && prompt.contains("Wiry, in a long coat."), "{prompt}");
+      assert!(prompt.contains("Draw a character reference sheet of this exact performer") && prompt.contains("from the front, the side and the back") && prompt.contains("Wiry, in a long coat."), "{prompt}");
       let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -1610,7 +1614,7 @@ mod tests {
       assert!(body["contents"][0]["parts"][0]["inlineData"]["data"].is_string(), "the portrait goes first");
       assert_eq!(body["generationConfig"]["imageConfig"], json!({ "aspectRatio": "9:16", "imageSize": "1K" }));
       let prompt = body["contents"][0]["parts"][1]["text"].as_str().unwrap();
-      assert!(prompt.contains("they are the person on the reference sheet") && prompt.contains("The venue: a tunnel."));
+      assert!(prompt.contains("it is the performer on the reference sheet") && prompt.contains("The venue: a tunnel."));
       let in_library = engine.library().list("image", false, 0, 40).0;
       assert_eq!(in_library.iter().map(|file| file.maybe_title.as_deref()).collect::<Vec<_>>(), [Some("Music video \u{b7} scene 1 still, draft, v1")], "every still that is made goes in the library, titled");
       let _ = std::fs::remove_dir_all(dir);
@@ -1871,7 +1875,7 @@ mod tests {
     fn stills_say_what_the_attached_pictures_are() {
       let design = Design { look: "grainy black and white".into(), character: "a dancer in a lanyard".into(), venue: String::new() };
       let sheet_only = still_prompt(&design, "A tunnel", &[ReferenceKind::Look], false, false, false);
-      assert!(sheet_only.contains("The attached picture is the performer's reference sheet.") && sheet_only.contains("they are the person on the reference sheet"));
+      assert!(sheet_only.contains("The attached picture is the performer's reference sheet.") && sheet_only.contains("it is the performer on the reference sheet"));
       assert!(!sheet_only.contains("Keep the location"));
       let all = still_prompt(&design, "A tunnel", &[ReferenceKind::Look, ReferenceKind::Location, ReferenceKind::Prop], false, false, false);
       assert!(all.contains("The attached pictures, in order: 1, the performer's reference sheet; 2, the location; 3, a prop.") && all.contains("Keep the location and the props as their pictures show them."));
@@ -1880,7 +1884,7 @@ mod tests {
       assert_eq!(clip_prompt("grainy", "She runs", false, false), "She runs. Keep the look of the opening frame: grainy. No text or captions appear.");
       // A sung scene's frames and clip keep the mouth clear: no microphone or anything in front of it.
       let sung = still_prompt(&design, "A tunnel", &[], false, false, true);
-      assert!(sung.contains("No microphone anywhere near the mouth") && sung.contains("nothing at all in front of or touching the lower face"), "{sung}");
+      assert!(sung.contains("No microphone anywhere near the mouth") && sung.contains("nothing at all in front of or touching it"), "{sung}");
       assert!(!still_prompt(&design, "A tunnel", &[], false, false, false).contains("microphone"));
       assert!(clip_prompt("grainy", "She turns", true, false).contains("no microphone (the performer holds none"));
     }
@@ -1913,10 +1917,10 @@ mod tests {
       let design = Design { look: "grainy".into(), character: "a dancer".into(), venue: String::new() };
       let both = still_prompt(&design, "A tunnel", &[ReferenceKind::Look, ReferenceKind::Face, ReferenceKind::Location], false, false, false);
       assert!(both.contains("in order: 1, the performer's reference sheet; 2, the performer's face in close-up; 3, the location."), "{both}");
-      assert!(both.contains("Take the face from the close-up, which shows it in full detail"));
+      assert!(both.contains("Take the face or front from the close-up, which shows it in full detail"));
       let face_only = still_prompt(&design, "A tunnel", &[ReferenceKind::Face], false, false, false);
-      assert!(face_only.contains("they are the person in the close-up") && !face_only.contains("Keep the location"), "{face_only}");
-      assert!(face_from_sheet_prompt("grainy black and white").contains("this exact person") && face_from_sheet_prompt("grainy black and white").contains("strictly black and white"));
+      assert!(face_only.contains("it is the performer in the close-up") && !face_only.contains("Keep the location"), "{face_only}");
+      assert!(face_from_sheet_prompt("grainy black and white").contains("this exact performer") && face_from_sheet_prompt("grainy black and white").contains("strictly black and white"));
       // The performer's references are studio pictures: the look dresses the person, never the background.
       for prompt in [reference_prompt(ReferenceKind::Face, "Ash", "Tall", "neon lasers, smoke, grainy black and white"), reference_prompt(ReferenceKind::Look, "Ash", "Tall", "neon lasers, smoke"), face_from_sheet_prompt("neon lasers"), sheet_from_face_prompt("Ash", "Tall", "neon lasers")] {
         assert!(prompt.contains("plain, flat, evenly lit white with nothing on it at all: no scenery, set, props, lighting effects, lasers") && prompt.contains("applies only to the performer's styling"), "{prompt}");
