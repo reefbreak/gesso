@@ -95,6 +95,21 @@ pub struct Brief {
   pub character: Subject,
   pub venue: Subject,
   pub props: Vec<Subject>,
+  /// The story the film tells, in chapters laid over the song's sections, in order. The scenes
+  /// are written to it, so the film goes somewhere instead of repeating one picture.
+  pub story: Vec<Chapter>,
+}
+
+/// One chapter of the story: a stretch of the song and what happens in it.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Chapter {
+  /// Two or three words ("The summons").
+  pub name: String,
+  /// The sections of the song it covers ("Intro and Verse 1").
+  pub span: String,
+  /// What the performer does and what changes, in a sentence or two.
+  pub happens: String,
 }
 
 /// One message in a conversation about a section of the brief or the style.
@@ -137,6 +152,8 @@ pub struct PlannedShot {
   pub ending: String,
   /// The writer's suggestion that the scene carry on from the one before without a cut.
   pub flows: bool,
+  /// What the scene adds to the story, in a short sentence.
+  pub story: String,
 }
 
 pub const SONGWRITER: &str = "You are a songwriter and music producer. You write wholly original songs. \
@@ -265,6 +282,12 @@ pub fn style_prompt(idea: &str, draft: &Draft, read: &Read, direction: &str) -> 
   prompt
 }
 
+/// What a story is: chapters laid over the song, each leaving the performer somewhere new.
+const STORY_RULES: &str = "the story the film tells, as an array of four or five chapters in order, covering the whole song. Each chapter is an object with \
+\"name\" (two or three words), \"span\" (the sections of the song it covers, by their tags, such as \"Intro and Verse 1\"; together the chapters cover every section in order, and a repeated chorus belongs to a later chapter each time it returns) \
+and \"happens\" (one or two sentences: what the performer does there and what changes). Shape it as a story: a situation at the start, something that complicates it, a turn, a peak, and an ending that answers the opening. \
+Each chapter leaves the performer somewhere different from where it found them: a new place in the venue, a new activity, or a changed situation. Draw on what the lyrics say, and tell it through action and place, never with words on screen.";
+
 /// Asks for the creative brief: the idea, the performer, the venue and the props.
 pub fn brief_prompt(idea: &str, draft: &Draft, read: &Read, style: &Style) -> String {
   format!(
@@ -280,7 +303,8 @@ pub fn brief_prompt(idea: &str, draft: &Draft, read: &Read, style: &Style) -> St
      When the idea or the lyrics name or describe the performer (a robot on tracks with many arms, say), the performer is exactly that, not a person standing in for it. The description is two or three sentences on an original performer: its shape and build, its face or front, its surface (skin and hair, or metal, fur, paint), what it wears or carries, and how it moves, \
      specific enough that an image model draws the same performer every time.\n\
      - \"venue\": the main location, an object with \"name\", \"role\" (its mood in a few words) and \"description\" (two sentences on what the camera sees there).\n\
-     - \"props\": one to three signature props or costume details, each an object with \"name\" and \"description\".",
+     - \"props\": one to three signature props or costume details, each an object with \"name\" and \"description\".\n\
+     - \"story\": {STORY_RULES}",
     song_context(idea, draft, read),
     style.statement.trim(),
     style.block.trim()
@@ -291,6 +315,12 @@ pub fn brief_prompt(idea: &str, draft: &Draft, read: &Read, style: &Style) -> St
 const NO_SINGING: &str = "The clips are silent and can't lip-sync, so avoid close-ups of the performer singing; prefer movement, gesture, glances at the lens and cutaways.";
 /// What it's told when they can: which scenes to sing, and how to frame them so the sync holds.
 const SINGING: &str = "Some scenes are lip-synced to the vocal afterwards. Mark a scene \"sing\": true when the performer should sing its line to the camera: about a third to a half of the scenes that have something sung over them, favouring choruses and the lines that matter most, and never a scene with nothing sung. Frame a sung scene as a close-up or medium close-up with the performer's face towards the lens, the mouth clearly visible, well lit and never covered, and keep the head fairly steady: the sync breaks when the face turns away or moves fast. In a sung scene's \"image\", \"motion\" and \"ending\", nothing is in front of the mouth or passes in front of it: no microphone of any kind (the performer holds none and no mic or stand is before the face), no hands, hair, drink, smoke or prop, and no one crossing between the camera and the performer. Put microphones and props in unsung scenes, or out of frame. Every other scene is \"sing\": false and shows movement, gesture and cutaways, with no one mouthing words.";
+
+/// How the scenes serve the story, so the film goes somewhere rather than showing one picture
+/// from different angles.
+const SCENE_STORY_RULES: &str = "Tell the story in order, scene by scene: each scene falls in the chapter whose span covers its section, and the scenes of a chapter carry out what happens in it, so that by the last scene the whole story has been told and its ending reached. \
+Every scene shows something new: a different action, a different part of the venue, a prop or motif introduced, used or paid off, or a change in the performer's situation. Never show the action of the scene before again from another angle, and never return to an earlier scene's picture unless the story calls back to it on purpose. \
+When a chorus comes round again, the music repeats but the picture has moved on: the performer is further along the story than the last time it played. The last scenes resolve what the first ones set up.";
 
 /// Asks for a picture and a movement for each slot. With `lip_sync`, the writer also marks the
 /// scenes the performer sings to the camera.
@@ -306,10 +336,11 @@ pub fn scenes_prompt(brief: &Brief, style: &Style, slots: &[Slot], lip_sync: boo
   let props: Vec<String> = brief.props.iter().map(|p| format!("{} ({})", p.name.trim(), p.description.trim())).collect();
   format!(
     "The film is \"{}\". {}\nThe arc: {}\nThe director's vision: {}\nEditing: {}\nRecurring motifs: {}\n\
-     The performer, {}: {}\nThe venue, {}: {}\nProps: {}\nThe look: {}\n\n\
+     The performer, {}: {}\nThe venue, {}: {}\nProps: {}\nThe look: {}\n{}\n\
      The video is cut into {} scenes, listed below with the section each falls in, how long it runs and what is sung over it:\n{list}\n\
      Write every scene. Reply with a JSON object with one key, \"scenes\": an array with one item per scene, in order. Each item has:\n\
      - \"index\": the scene's number from the list.\n\
+     - \"story\": what this scene adds to the story in one short sentence: the new thing it shows that no earlier scene has.\n\
      - \"image\": the opening frame in one or two sentences: who or what is in it, the framing (wide, medium, close-up, detail), where in the venue, and the light. Don't restate the overall look; it is added to every scene. Call the performer \"the performer\" and say what they are doing and where; never describe their face, hair, build or clothes, which come from their reference picture.\n\
      - \"motion\": what happens over the scene in one sentence: the performer's movement and the camera's.\n\
      - \"ending\": {ENDING_RULES}\n\
@@ -317,7 +348,7 @@ pub fn scenes_prompt(brief: &Brief, style: &Style, slots: &[Slot], lip_sync: boo
      Use it to build longer passages of two to four scenes where the music holds one feeling or one movement carries through, such as a verse, a build or a walk through the venue; about a third of the scenes, never the first one. \
      false for a cut: at a change of section, place or time, on a hit, and wherever the film needs a new angle.\n\
      - \"beat\": the scene's feeling in two to four words.{}\n\n\
-     Follow the arc from the first scene to the last. Vary the framing from scene to scene, keep the performer in most of them, and bring the motifs and props back. \
+     {SCENE_STORY_RULES} Vary the framing from scene to scene, keep the performer in most of them, and bring the motifs and props back. \
      Match the energy: low is stillness and slow moves, high is fast, abrupt movement. \
      Illustrate what is sung where it helps, without showing words on screen. {}",
     brief.title.trim(),
@@ -332,6 +363,7 @@ pub fn scenes_prompt(brief: &Brief, style: &Style, slots: &[Slot], lip_sync: boo
     brief.venue.description.trim(),
     if props.is_empty() { "none".to_owned() } else { props.join("; ") },
     style.block.trim(),
+    story_lines(brief),
     slots.len(),
     if lip_sync { "\n- \"sing\": true or false, as described below." } else { "" },
     if lip_sync { SINGING } else { NO_SINGING }
@@ -375,7 +407,7 @@ pub fn parse_style(reply: &str) -> anyhow::Result<Style> {
 pub fn parse_brief(reply: &str) -> anyhow::Result<Brief> {
   let json = find_json(reply).ok_or_else(|| anyhow::anyhow!("The writer didn't reply with a brief"))?;
   let subject = |value: &Value| Subject { name: text(&value["name"]), role: text(&value["role"]), description: text(&value["description"]) };
-  let brief = Brief { title: text(&json["title"]), logline: text(&json["logline"]), drive: text(&json["drive"]), vision: text(&json["vision"]), editing: text(&json["editing"]), motifs: json.get("motifs").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(|m| m.trim().to_owned()).filter(|m| !m.is_empty()).collect(), character: subject(&json["character"]), venue: subject(&json["venue"]), props: json.get("props").and_then(Value::as_array).into_iter().flatten().map(subject).filter(|p| !p.name.is_empty() || !p.description.is_empty()).collect() };
+  let brief = Brief { title: text(&json["title"]), logline: text(&json["logline"]), drive: text(&json["drive"]), vision: text(&json["vision"]), editing: text(&json["editing"]), motifs: json.get("motifs").and_then(Value::as_array).into_iter().flatten().filter_map(Value::as_str).map(|m| m.trim().to_owned()).filter(|m| !m.is_empty()).collect(), character: subject(&json["character"]), venue: subject(&json["venue"]), props: json.get("props").and_then(Value::as_array).into_iter().flatten().map(subject).filter(|p| !p.name.is_empty() || !p.description.is_empty()).collect(), story: parse_story(&json["story"]) };
   anyhow::ensure!(!brief.character.description.is_empty(), "The writer's brief had no performer");
   Ok(brief)
 }
@@ -392,16 +424,20 @@ pub fn parse_scenes(reply: &str) -> Vec<PlannedShot> {
     .filter_map(|(position, item)| {
       let index = item["index"].as_u64().map_or(position, |i| i as usize);
       let image = text(&item["image"]);
-      (!image.is_empty()).then(|| PlannedShot { index, image, motion: text(&item["motion"]), beat: text(&item["beat"]), sing: item["sing"].as_bool().unwrap_or(false), ending: text(&item["ending"]), flows: item["flows"].as_bool().unwrap_or(false) })
+      (!image.is_empty()).then(|| PlannedShot { index, image, motion: text(&item["motion"]), beat: text(&item["beat"]), sing: item["sing"].as_bool().unwrap_or(false), ending: text(&item["ending"]), flows: item["flows"].as_bool().unwrap_or(false), story: text(&item["story"]) })
     })
     .collect()
 }
 
 /// Asks for one scene again, in the company of its neighbours so it cuts with them. `before` and
-/// `after` are the scenes either side as (opening frame, ending frame), where there are any.
-pub fn scene_prompt(brief: &Brief, style: &Style, slot: &Slot, before: Option<(&str, &str)>, after: Option<(&str, &str)>, lip_sync: bool, note: &str) -> String {
+/// `after` are the scenes either side as (opening frame, ending frame), where there are any, and
+/// `story` is the scene's place in the story, which the rewrite keeps.
+pub fn scene_prompt(brief: &Brief, style: &Style, slot: &Slot, before: Option<(&str, &str)>, after: Option<(&str, &str)>, lip_sync: bool, story: &str, note: &str) -> String {
   let mut prompt = scenes_prompt(brief, style, std::slice::from_ref(slot), lip_sync);
   let mut context = String::new();
+  if !story.trim().is_empty() {
+    context.push_str(&format!("\nIts place in the story, which it keeps: {}", sentence(story)));
+  }
   if let Some((image, ending)) = before {
     context.push_str(&format!("\nThe scene before it opens on: {} It ends on: {}", sentence(image), sentence(ending)));
   }
@@ -462,7 +498,7 @@ pub fn fallback_scene(slot: &Slot) -> PlannedShot {
     Energy::High => ("A close, low-angle shot of the performer mid-movement", "The performer lunges at the lens with fast, abrupt movement; the handheld camera shakes.", "Confrontational"),
   };
   let image = format!("{framing}.");
-  PlannedShot { index: slot.index, ending: fallback_ending(&image, motion), image, motion: motion.to_owned(), beat: beat.to_owned(), sing: false, flows: false }
+  PlannedShot { index: slot.index, ending: fallback_ending(&image, motion), image, motion: motion.to_owned(), beat: beat.to_owned(), sing: false, flows: false, story: String::new() }
 }
 
 /// The writer's reply about a section. A field it left out, emptied or sent as something other
@@ -492,6 +528,26 @@ pub fn find_json(reply: &str) -> Option<Value> {
 }
 
 /// The song, the idea behind it and how it sounds, as the director's prompts open.
+/// The story as the scene writer is told it: its chapters, or a line asking for one to be shaped
+/// first when the brief has none (older briefs, or a writer that left it out).
+fn story_lines(brief: &Brief) -> String {
+  let chapters: Vec<&Chapter> = brief.story.iter().filter(|c| !c.happens.trim().is_empty()).collect();
+  if chapters.is_empty() {
+    return "The story: none is written down, so shape one from the arc before you write, in four or five chapters laid over the song's sections, with a situation at the start, a turn, a peak and an ending.".to_owned();
+  }
+  let mut lines = String::from("The story, in chapters:\n");
+  for (n, chapter) in chapters.iter().enumerate() {
+    let span = if chapter.span.trim().is_empty() { String::new() } else { format!(" ({})", chapter.span.trim()) };
+    lines.push_str(&format!("{}. {}{span}: {}\n", n + 1, chapter.name.trim(), chapter.happens.trim()));
+  }
+  lines
+}
+
+/// The chapters of a story as the writer sent them; those with nothing happening are dropped.
+fn parse_story(value: &Value) -> Vec<Chapter> {
+  value.as_array().into_iter().flatten().map(|item| Chapter { name: text(&item["name"]), span: text(&item["span"]), happens: text(&item["happens"]) }).filter(|c| !c.happens.is_empty()).collect()
+}
+
 fn song_context(idea: &str, draft: &Draft, read: &Read) -> String {
   let mut context = format!("The song is \"{}\".\nThe idea behind it: {}\nMusic direction: {}\n", draft.title.trim(), idea.trim(), draft.style.trim());
   if !read.summary.trim().is_empty() {
@@ -628,18 +684,20 @@ mod tests {
       let reply = r#"{"title":"Runtime","logline":"L","drive":"D","vision":"V","editing":"E","motifs":["twitching hands"," ",3],
         "character":{"name":"The Orchestrator","role":"lead vocalist","description":"Wiry, cable hair."},
         "venue":{"name":"Rail Vault","role":"claustrophobic","description":"A brick tunnel."},
-        "props":[{"name":"Lanyard","description":"A cracked badge."},{}]}"#;
+        "props":[{"name":"Lanyard","description":"A cracked badge."},{}],
+        "story":[{"name":"The summons","span":"Intro and Verse 1","happens":"She finds the badge."},{"name":"Empty","span":"Chorus","happens":""}]}"#;
       let brief = parse_brief(reply).unwrap();
       assert_eq!(brief.motifs, ["twitching hands"]);
+      assert_eq!(brief.story, [Chapter { name: "The summons".into(), span: "Intro and Verse 1".into(), happens: "She finds the badge.".into() }]);
       assert_eq!((brief.character.name.as_str(), brief.venue.role.as_str(), brief.props.len()), ("The Orchestrator", "claustrophobic", 1));
       assert!(parse_brief(r#"{"title":"T","character":{"name":"X"}}"#).is_err());
     }
 
     #[test]
     fn scenes_are_matched_by_index() {
-      let reply = r#"{"scenes":[{"index":2,"image":"A","motion":"m","beat":"manic","sing":true},{"image":"B"},{"index":5,"image":""}]}"#;
+      let reply = r#"{"scenes":[{"index":2,"image":"A","motion":"m","beat":"manic","sing":true,"story":"She finds the badge"},{"image":"B"},{"index":5,"image":""}]}"#;
       let scenes = parse_scenes(reply);
-      assert_eq!(scenes.iter().map(|s| (s.index, s.image.as_str(), s.beat.as_str(), s.sing)).collect::<Vec<_>>(), [(2, "A", "manic", true), (1, "B", "", false)]);
+      assert_eq!(scenes.iter().map(|s| (s.index, s.image.as_str(), s.beat.as_str(), s.sing, s.story.as_str())).collect::<Vec<_>>(), [(2, "A", "manic", true, "She finds the badge"), (1, "B", "", false, "")]);
     }
 
     /// Every scene ends somewhere: the planner is asked for each one's last frame, scenes that
@@ -657,8 +715,8 @@ mod tests {
       assert!(trend_prompt("", "9 November 2026").contains("Today is 9 November 2026") && trend_prompt("sport", "x").contains("this area: sport"));
       assert_eq!(parse_trend(r#"Here: {"about":"Everyone is X","idea":"A song about X.","why_now":"X is all over Y."}"#), Some(("A song about X.".to_owned(), "Everyone is X".to_owned(), "X is all over Y.".to_owned())));
       assert_eq!(parse_trend("nothing"), None);
-      let one = scene_prompt(&Brief::default(), &Style::default(), &slot, Some(("A dock.", "The deck.")), None, false, "make it rain");
-      assert!(one.contains("The scene before it opens on: A dock. It ends on: The deck.") && !one.contains("The scene after") && one.ends_with("The director asks for this scene: make it rain."), "{one}");
+      let one = scene_prompt(&Brief::default(), &Style::default(), &slot, Some(("A dock.", "The deck.")), None, false, "she finds the badge", "make it rain");
+      assert!(one.contains("Its place in the story, which it keeps: she finds the badge.") && one.contains("The scene before it opens on: A dock. It ends on: The deck.") && !one.contains("The scene after") && one.ends_with("The director asks for this scene: make it rain."), "{one}");
       assert!(scenes_prompt(&Brief::default(), &Style::default(), &[slot.clone()], false).contains("- \"flows\": true when the scene carries on from the scene before it without a cut"));
       assert!(!fallback_scene(&slot).ending.is_empty());
       let prompt = endings_prompt(&Brief::default(), &[(3, "Verse 1".into(), 4.0, "A dock, far off.".into(), "The camera pushes in.".into())]);
@@ -705,6 +763,20 @@ mod tests {
       assert!(prompt.contains("0. Intro \u{b7} 3.4s long \u{b7} energy low\n"));
       assert!(prompt.contains("1. Chorus \u{b7} 1.7s long \u{b7} energy high \u{b7} sung: a / b\n"));
       assert!(prompt.contains("cut into 2 scenes") && prompt.contains("Props: Lanyard (a cracked badge)") && prompt.contains("The look: grainy"));
+    }
+
+    /// The scenes are written to the brief's story, chapter by chapter, each adding something
+    /// new; a brief without one has the writer shape one first.
+    #[test]
+    fn the_scenes_follow_the_story() {
+      let slots = [Slot { index: 0, section: "Intro".into(), ..Default::default() }];
+      let chapters = vec![Chapter { name: "The summons".into(), span: "Intro and Verse 1".into(), happens: "She finds the badge.".into() }, Chapter { name: "The climb".into(), span: String::new(), happens: "She climbs out.".into() }];
+      let prompt = scenes_prompt(&Brief { story: chapters, ..Default::default() }, &Style::default(), &slots, false);
+      assert!(prompt.contains("The story, in chapters:\n1. The summons (Intro and Verse 1): She finds the badge.\n2. The climb: She climbs out.\n"), "{prompt}");
+      assert!(prompt.contains("- \"story\": what this scene adds to the story") && prompt.contains("Every scene shows something new") && prompt.contains("the picture has moved on"));
+      let bare = scenes_prompt(&Brief::default(), &Style::default(), &slots, false);
+      assert!(bare.contains("The story: none is written down, so shape one from the arc before you write"));
+      assert!(brief_prompt("idea", &Draft::default(), &Read::default(), &Style::default()).contains("- \"story\": the story the film tells, as an array of four or five chapters"));
     }
   }
 

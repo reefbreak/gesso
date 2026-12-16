@@ -59,6 +59,8 @@ pub(in crate::pages::tools) enum Target {
   Character,
   Venue,
   Prop(usize),
+  /// One chapter of the story, by its index.
+  Chapter(usize),
   /// The description a reference image is drawn from, by the reference's index.
   Reference(usize),
 }
@@ -79,6 +81,7 @@ impl Target {
       Self::Character => "Character (the performer)",
       Self::Venue => "Venue",
       Self::Prop(_) => "Prop",
+      Self::Chapter(_) => "A chapter of the story (name, the sections of the song it spans, and what happens)",
       Self::Reference(_) => "Reference image description",
     }
   }
@@ -116,6 +119,10 @@ impl Target {
       Self::Character => subject(&brief?.character, true),
       Self::Venue => subject(&brief?.venue, true),
       Self::Prop(index) => subject(brief?.props.get(index)?, false),
+      Self::Chapter(index) => {
+        let chapter = brief?.story.get(index)?;
+        Some(vec![("name".to_owned(), chapter.name.clone()), ("span".to_owned(), chapter.span.clone()), ("happens".to_owned(), chapter.happens.clone())])
+      },
       Self::Reference(index) => one(&project.references.get(index)?.description),
     }
   }
@@ -151,6 +158,11 @@ impl Target {
       Self::Character => brief.into_iter().for_each(|b| into(&mut b.character)),
       Self::Venue => brief.into_iter().for_each(|b| into(&mut b.venue)),
       Self::Prop(index) => brief.and_then(|b| b.props.get_mut(index)).into_iter().for_each(into),
+      Self::Chapter(index) => brief.and_then(|b| b.story.get_mut(index)).into_iter().for_each(|chapter| {
+        chapter.name = field("name").unwrap_or_default();
+        chapter.span = field("span").unwrap_or_default();
+        chapter.happens = field("happens").unwrap_or_default();
+      }),
       Self::Reference(_) => {},
     }
   }
@@ -248,6 +260,9 @@ pub(super) fn context(project: &SongProject) -> String {
   if let Some(brief) = &project.brief {
     lines.push(format!("The film is \"{}\". {}", brief.title.trim(), brief.logline.trim()));
     lines.push(format!("The arc: {}", brief.drive.trim()));
+    for (n, chapter) in brief.story.iter().enumerate() {
+      lines.push(format!("Chapter {}, {} ({}): {}", n + 1, chapter.name.trim(), chapter.span.trim(), chapter.happens.trim()));
+    }
     lines.push(format!("The performer, {}: {}", brief.character.name.trim(), brief.character.description.trim()));
     lines.push(format!("The venue, {}: {}", brief.venue.name.trim(), brief.venue.description.trim()));
     if !brief.props.is_empty() {
@@ -261,6 +276,8 @@ fn field_label(key: &str) -> &'static str {
   match key {
     "name" => "Name",
     "role" => "Role or mood",
+    "span" => "Sections of the song",
+    "happens" => "What happens",
     _ => "Description",
   }
 }

@@ -128,7 +128,7 @@ runs, and leaves everything it made editable before the next stage uses it.
 | Song             | A sung song or 30-second clip, or a track you import              | Vertex (Lyria 3)                                 |
 | Music Analysis   | Tempo and beats; mood, sections and timed lyrics                  | Your Mac (FFmpeg); Vertex (Gemini listening)     |
 | Visual Style     | A look statement, palette, lighting and the common style block    | Writer                                           |
-| Creative Brief   | Logline, arc, editing strategy, motifs, performer, venue, props   | Writer                                           |
+| Creative Brief   | Logline, arc, story in chapters, motifs, performer, venue, props  | Writer                                           |
 | Reference Images | The performer's sheet and head shot, the venue and each prop      | Vertex (Nano Banana 2, or Pro in the final pass) |
 | Scenes           | The song cut into scenes on its beats, each with an opening frame | Your Mac (timing); writer; Vertex (stills)       |
 | Shots            | A silent clip per scene from its still; sung scenes lip-synced    | Vertex (Veo 3.1); fal (lip sync)                 |
@@ -292,6 +292,18 @@ runs, and leaves everything it made editable before the next stage uses it.
   the title, music direction and lyrics as they were; "Keep this version" does it by hand. The
   Lyrics stage lists them newest first: click one to read it, and "Go back to this version" swaps
   it in, keeping the present words as a version too. The newest 40 are kept.
+- **The film tells a story.** The brief carries the story in four or five chapters laid over the
+  song's sections (name, the sections it spans, what happens), shaped as a story: a situation, a
+  complication, a turn, a peak and an ending, each chapter leaving the performer somewhere new.
+  The scenes are written to it chapter by chapter: every scene must add something no earlier
+  scene showed (an action, a part of the venue, a prop introduced or paid off, a change in the
+  performer's situation), the scene before is never shown again from another angle, and when a
+  chorus comes round again the picture has moved on. Each scene keeps a one-line "In the story"
+  note of what it adds, shown in the scene editor and sent back to the writer when the scene is
+  written again, so a rewrite keeps its place. Chapters are edited like any other part of the
+  brief, with a "Work on this with AI" link each, and can be added and removed; a brief written
+  before this has none, so the scene writer is told to shape one from the arc first (or redo the
+  brief to get chapters to edit).
 - **The performer needn't be a person.** The brief's writer takes the performer from the idea and
   the lyrics when they name one (a robot on tracks with many arms is drawn as exactly that), and
   the reference, head-shot, still and clip prompts speak of a performer's "face or front",

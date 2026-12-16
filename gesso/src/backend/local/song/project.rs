@@ -206,6 +206,9 @@ pub struct Shot {
   pub skip_ending: bool,
   /// The scene's feeling in a few words.
   pub beat: String,
+  /// What the scene adds to the story, in a short sentence.
+  #[serde(default)]
+  pub story: String,
   /// The performer sings this scene's line to the camera, so its clip is lip-synced.
   pub sing: bool,
   pub draft: Take,
@@ -1045,7 +1048,7 @@ impl SongProject {
       .map(|slot| {
         let scene = planned.iter().find(|p| p.index == slot.index);
         let (still_version, clip_version) = self.shots.get(slot.index).map_or((0, 0), |old| (old.still_version, old.clip_version));
-        Shot { slot: slot.clone(), image: scene.map(|p| p.image.clone()).unwrap_or_default(), motion: scene.map(|p| p.motion.clone()).unwrap_or_default(), beat: scene.map(|p| p.beat.clone()).unwrap_or_default(), ending: scene.map(|p| p.ending.clone()).unwrap_or_default(), flows: scene.is_some_and(|p| p.flows), sing: self.lip_sync && scene.is_some_and(|p| p.sing), still_version, clip_version, ..Default::default() }
+        Shot { slot: slot.clone(), image: scene.map(|p| p.image.clone()).unwrap_or_default(), motion: scene.map(|p| p.motion.clone()).unwrap_or_default(), beat: scene.map(|p| p.beat.clone()).unwrap_or_default(), story: scene.map(|p| p.story.clone()).unwrap_or_default(), ending: scene.map(|p| p.ending.clone()).unwrap_or_default(), flows: scene.is_some_and(|p| p.flows), sing: self.lip_sync && scene.is_some_and(|p| p.sing), still_version, clip_version, ..Default::default() }
       })
       .collect();
     self.shelve_plan();
@@ -1062,6 +1065,7 @@ impl SongProject {
       shot.image.clone_from(&planned.image);
       shot.motion.clone_from(&planned.motion);
       shot.beat.clone_from(&planned.beat);
+      shot.story.clone_from(&planned.story);
       shot.ending.clone_from(&planned.ending);
       shot.sing = lip_sync && planned.sing;
     }
@@ -1754,7 +1758,7 @@ mod tests {
   fn an_earlier_plan_comes_back_with_its_pictures() {
     let mut project = SongProject::new();
     let slots = vec![slot(0, 0.0, 4.0), slot(1, 4.0, 8.0)];
-    let planned = |image: &str| PlannedShot { index: 0, image: image.into(), motion: "m".into(), beat: String::new(), sing: false, ending: "e".into(), flows: false };
+    let planned = |image: &str| PlannedShot { index: 0, image: image.into(), motion: "m".into(), beat: String::new(), sing: false, ending: "e".into(), flows: false, story: String::new() };
     project.set_plan(&slots, &[planned("First")]);
     assert!(project.plan_versions.is_empty(), "an empty storyboard isn't worth keeping");
     project.shots[0].set_still(Quality::Draft, PathBuf::from("a.png"));
@@ -1821,11 +1825,11 @@ mod tests {
     project.shots = vec![Shot { draft: Take { still: Some(PathBuf::from("old.png")), clip: Some(PathBuf::from("old.mp4")), synced: None, ..Default::default() }, still_version: 3, clip_version: 2, ..Default::default() }];
     project.cut = Some(PathBuf::from("cut.mp4"));
     let slots = [slot(0, 0.0, 2.0), slot(1, 2.0, 4.0)];
-    let scene = PlannedShot { index: 1, image: "B".into(), motion: "m".into(), beat: "manic".into(), sing: true, ending: "B, closer".into(), flows: true };
+    let scene = PlannedShot { index: 1, image: "B".into(), motion: "m".into(), beat: "manic".into(), sing: true, ending: "B, closer".into(), flows: true, story: "She finds the badge".into() };
     project.set_plan(&slots, std::slice::from_ref(&scene));
     assert_eq!(project.shots.len(), 2);
     assert_eq!((project.shots[0].draft.clone(), project.shots[0].still_version, project.shots[0].clip_version), (Take::default(), 3, 2));
-    assert_eq!((project.shots[1].image.as_str(), project.shots[1].motion.as_str(), project.shots[1].beat.as_str()), ("B", "m", "manic"));
+    assert_eq!((project.shots[1].image.as_str(), project.shots[1].motion.as_str(), project.shots[1].beat.as_str(), project.shots[1].story.as_str()), ("B", "m", "manic", "She finds the badge"));
     assert!(!project.shots[1].sing, "nobody sings unless lip sync is on");
     assert_eq!(project.cut, None);
     project.lip_sync = true;

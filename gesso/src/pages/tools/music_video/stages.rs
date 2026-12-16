@@ -11,7 +11,7 @@ use crate::backend::local::library::file_url;
 use crate::backend::local::song::cut::{self, Aspect, Format, Grade};
 use crate::backend::local::song::plan::{self, Energy, Pace, SongLength};
 use crate::backend::local::song::project::{Quality, ReferenceKind, Stage, Summary};
-use crate::backend::local::song::writer::{Subject, Swatch};
+use crate::backend::local::song::writer::{Chapter, Subject, Swatch};
 use crate::backend::local::song::{SongEstimate, Writer, thumb_path};
 use crate::backend::media_cache::{Lookup, MediaCache};
 use crate::backend::video::VideoPlayer;
@@ -793,6 +793,26 @@ fn brief(page: &mut MusicVideoPage, ui: &mut Ui, stage: Rect, panel_rect: Rect, 
     ui.add_space(10.0);
     changed |= edit_card(ui, "Logline", &mut brief.logline, 2, Target::Logline, actions);
     changed |= edit_card(ui, "Core drive", &mut brief.drive, 2, Target::Drive, actions);
+    ui.label(label("The story \u{b7} in chapters over the song")).on_hover_text("The scenes are written to this, chapter by chapter, so the film goes somewhere: each chapter leaves the performer in a new place or situation, and a chorus that comes round again shows them further along. Edit a chapter, or add and remove them; the next scene plan follows the new story.");
+    if brief.story.is_empty() {
+      ui.label(small("No story yet. Add chapters here, or have the writer redo the brief: it writes four or five, laid over the song's sections."));
+    }
+    let mut removed_chapter = None;
+    for (i, chapter) in brief.story.iter_mut().enumerate() {
+      changed |= chapter_card(ui, i, chapter, actions);
+      if chapter.name.trim().is_empty() && chapter.happens.trim().is_empty() && secondary(ui, Icon::Plus, "Remove this empty chapter", true) {
+        removed_chapter = Some(i);
+      }
+    }
+    if let Some(i) = removed_chapter {
+      brief.story.remove(i);
+      changed = true;
+    }
+    if secondary(ui, Icon::Plus, "Add a chapter", true) {
+      brief.story.push(Chapter::default());
+      changed = true;
+    }
+    ui.add_space(6.0);
     changed |= edit_card(ui, "Director's vision", &mut brief.vision, 3, Target::Vision, actions);
     changed |= edit_card(ui, "Editing strategy", &mut brief.editing, 2, Target::Editing, actions);
     let asked = workable_card(ui, "Visual motifs \u{b7} one per line".to_owned(), |ui| {
@@ -841,6 +861,21 @@ fn brief(page: &mut MusicVideoPage, ui: &mut Ui, stage: Rect, panel_rect: Rect, 
 }
 
 /// The performer, the venue or a prop, edited in place; returns whether anything changed.
+/// One chapter of the story: its name, the sections of the song it spans, and what happens.
+fn chapter_card(ui: &mut Ui, index: usize, chapter: &mut Chapter, actions: &mut Vec<Action>) -> bool {
+  let mut changed = false;
+  let asked = workable_card(ui, format!("Chapter {}", index + 1), |ui| {
+    changed |= edit_line(ui, &format!("mv-brief-chapter-{index}-name"), &mut chapter.name, "Name", FontId::new(14.0, theme::semibold()), f32::INFINITY);
+    changed |= edit_line(ui, &format!("mv-brief-chapter-{index}-span"), &mut chapter.span, "The sections of the song it covers (Intro and Verse 1)", FontId::new(12.5, egui::FontFamily::Proportional), f32::INFINITY);
+    ui.add_space(2.0);
+    changed |= edit_text(ui, &format!("mv-brief-chapter-{index}-happens"), &mut chapter.happens, 3);
+  });
+  if asked {
+    actions.push(Action::Workshop(Target::Chapter(index)));
+  }
+  changed
+}
+
 fn subject_card(ui: &mut Ui, title: &str, id: &str, subject: &mut Subject, has_role: bool, target: Target, actions: &mut Vec<Action>) -> bool {
   let mut changed = false;
   let asked = workable_card(ui, title.to_owned(), |ui| {
@@ -1146,7 +1181,10 @@ fn scenes(page: &mut MusicVideoPage, ui: &mut Ui, env: &mut Env<'_>, stage: Rect
       if !shot.slot.lyric.is_empty() {
         ui.label(small(&format!("Sung: {}", shot.slot.lyric)));
       }
-      let before = (shot.image.clone(), shot.motion.clone(), shot.sing, shot.ending.clone(), shot.skip_ending, shot.flows);
+      let before = (shot.image.clone(), shot.motion.clone(), shot.sing, shot.ending.clone(), shot.skip_ending, shot.flows, shot.story.clone());
+      ui.label(label("In the story")).on_hover_text("What this scene adds to the story that no earlier scene has shown. The writer fills it in from the brief's chapters; it is kept with the scene and goes to the writer when the scene is written again.");
+      prompt_field(ui, "mv-scene-story", &mut shot.story, "What this scene adds: a new action, place, prop or change in the performer's situation");
+      ui.add_space(6.0);
       if index > 0 {
         ui.label(label("Transition into this scene")).on_hover_text("Cut: the scene starts on its own opening frame. Flow: it carries on from the scene before as one continuous take, opening on that scene's ending frame, so several scenes can run together as a longer sequence. The writer suggests which scenes flow; change any of them here.");
         ui.horizontal(|ui| {
@@ -1177,7 +1215,7 @@ fn scenes(page: &mut MusicVideoPage, ui: &mut Ui, env: &mut Env<'_>, stage: Rect
         ui.add_space(6.0);
         ui.checkbox(&mut shot.sing, "The performer sings this scene (lip-synced)").on_hover_text("Works best as a close-up with the face towards the camera and the mouth in view");
       }
-      changed |= before != (shot.image.clone(), shot.motion.clone(), shot.sing, shot.ending.clone(), shot.skip_ending, shot.flows);
+      changed |= before != (shot.image.clone(), shot.motion.clone(), shot.sing, shot.ending.clone(), shot.skip_ending, shot.flows, shot.story.clone());
       let flowing = shot.flows && can_flow;
       if let Some(error) = &shot.error {
         error_line(ui, Some(error));

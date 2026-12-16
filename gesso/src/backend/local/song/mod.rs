@@ -252,6 +252,8 @@ pub enum SongRequest {
     before: Option<(String, String)>,
     after: Option<(String, String)>,
     lip_sync: bool,
+    /// The scene's place in the story, kept through the rewrite.
+    story: String,
     note: String,
     writer: Writer,
   },
@@ -598,11 +600,11 @@ impl SongRun<'_> {
         info!("Trend found: {found}");
         self.send(SongUpdate::Trend { idea, inspiration: Inspiration { asked: about, found, why_now } });
       },
-      SongRequest::PlanScene { brief, style, slot, before, after, lip_sync, note, writer } => {
+      SongRequest::PlanScene { brief, style, slot, before, after, lip_sync, story, note, writer } => {
         fn as_refs(pair: &Option<(String, String)>) -> Option<(&str, &str)> {
           pair.as_ref().map(|(image, ending)| (image.as_str(), ending.as_str()))
         }
-        let reply = self.write(writer, writer::DIRECTOR, &writer::scene_prompt(&brief, &style, &slot, as_refs(&before), as_refs(&after), lip_sync, &note)).await?;
+        let reply = self.write(writer, writer::DIRECTOR, &writer::scene_prompt(&brief, &style, &slot, as_refs(&before), as_refs(&after), lip_sync, &story, &note)).await?;
         let scene = writer::parse_scenes(&reply).into_iter().find(|scene| scene.index == slot.index).or_else(|| writer::parse_scenes(&reply).into_iter().next()).ok_or_else(|| anyhow::anyhow!("The writer didn't describe the scene"))?;
         let scene = if scene.ending.is_empty() { PlannedShot { ending: writer::fallback_ending(&scene.image, &scene.motion), ..scene } } else { scene };
         self.send(SongUpdate::Replanned(slot.index, scene));

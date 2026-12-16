@@ -1312,7 +1312,7 @@ impl MusicVideoPage {
         let before = neighbour(index.checked_sub(1).and_then(|i| self.project.shots.get(i)));
         let after = neighbour(self.project.shots.get(index + 1));
         let note = std::mem::take(&mut self.scene_note);
-        self.start(backend, 0, &format!("Writing scene {} again\u{2026}", index + 1), SongRequest::PlanScene { brief, style, slot: shot.slot.clone(), before, after, lip_sync: self.project.lip_sync, note, writer: self.writer });
+        self.start(backend, 0, &format!("Writing scene {} again\u{2026}", index + 1), SongRequest::PlanScene { brief, style, slot: shot.slot.clone(), before, after, lip_sync: self.project.lip_sync, story: shot.story.clone(), note, writer: self.writer });
       },
       Action::KeepScene(index) => {
         if let Some(shot) = self.project.shots.get_mut(index) {
